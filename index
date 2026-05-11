@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Return-to-Pitching Tracker</title>
+<style>
+  :root {
+    --navy:#1B3A5C;--blue:#2E6DA4;--ltblue:#D6E8FA;
+    --green:#1A7A4A;--ltgrn:#D4EDDA;
+    --orange:#C95E00;--ltorange:#FDE8D0;
+    --purple:#5A3480;--ltpurp:#EAE0F5;
+    --gold:#9A6F00;--ltgold:#FFF3C4;
+    --red:#B22222;--ltred:#FADADD;
+    --teal:#0D6E6E;
+    --white:#fff;--gray:#F4F6F9;--mid:#C8CDD6;--dark:#1A1A2E;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:var(--gray);color:var(--dark);min-height:100vh}
+
+  .app-header{background:linear-gradient(135deg,var(--navy) 0%,var(--blue) 100%);color:#fff;padding:18px 20px 14px;position:sticky;top:0;z-index:100;box-shadow:0 3px 18px rgba(0,0,0,.32)}
+  .app-header h1{font-size:1.18rem;font-weight:700}
+  .app-header p{font-size:.75rem;opacity:.78;margin-top:2px}
+  .header-meta{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .badge{background:rgba(255,255,255,.18);border-radius:20px;padding:4px 12px;font-size:.72rem;font-weight:600}
+
+  .progress-section{background:#fff;padding:16px 20px;border-bottom:1px solid var(--mid);box-shadow:0 1px 6px rgba(0,0,0,.05)}
+  .progress-label{display:flex;justify-content:space-between;font-size:.8rem;font-weight:700;color:var(--navy);margin-bottom:7px}
+  .progress-bar-track{background:var(--mid);border-radius:99px;height:13px;overflow:hidden}
+  .progress-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),#50C878);transition:width .6s cubic-bezier(.4,0,.2,1)}
+  .progress-sub{font-size:.72rem;color:#666;margin-top:5px;display:flex;gap:14px;flex-wrap:wrap}
+
+  .week-nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px;background:#fff;border-bottom:1px solid var(--mid);scrollbar-width:none}
+  .week-nav::-webkit-scrollbar{display:none}
+  .wk-btn{flex-shrink:0;padding:7px 12px;border-radius:20px;border:2px solid var(--mid);background:#fff;font-size:.72rem;font-weight:700;cursor:pointer;transition:all .2s;color:#555;white-space:nowrap}
+  .wk-btn.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .wk-btn.done-wk{border-color:var(--green);color:var(--green)}
+  .wk-btn.active.done-wk{background:var(--green);color:#fff;border-color:var(--green)}
+
+  .main{max-width:800px;margin:0 auto;padding:18px 14px 90px}
+
+  .week-header{border-radius:12px 12px 0 0;padding:16px 20px;color:#fff;position:relative;overflow:hidden}
+  .week-header::before{content:'';position:absolute;right:-20px;top:-20px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.07)}
+  .week-header h2{font-size:1.05rem;font-weight:700}
+  .phase-tag{display:inline-block;background:rgba(255,255,255,.22);border-radius:99px;padding:3px 10px;font-size:.7rem;font-weight:700;margin-top:4px}
+  .week-goal{font-size:.77rem;opacity:.9;margin-top:6px;font-style:italic}
+
+  .session-card{background:#fff;border-left:4px solid var(--mid);border-bottom:1px solid #eee;overflow:hidden;transition:border-left-color .2s}
+  .session-card.last-card{border-radius:0 0 12px 12px;margin-bottom:22px}
+  .session-card.completed{border-left-color:var(--green)}
+
+  .session-header{display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;user-select:none}
+  .day-pill{color:#fff;border-radius:99px;padding:4px 11px;font-size:.7rem;font-weight:700;white-space:nowrap;flex-shrink:0}
+  .session-title{flex:1;min-width:0}
+  .session-title strong{font-size:.88rem;display:block}
+  .session-title span{font-size:.73rem;color:#666}
+  .check-btn{width:28px;height:28px;border-radius:50%;border:2.5px solid var(--mid);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.9rem;transition:all .2s;flex-shrink:0}
+  .check-btn.done{background:var(--green);border-color:var(--green);color:#fff}
+  .chevron{font-size:.72rem;color:#bbb;transition:transform .25s;flex-shrink:0}
+  .session-card.open .chevron{transform:rotate(180deg)}
+  .session-body{display:none;padding:0 16px 16px}
+  .session-card.open .session-body{display:block}
+
+  /* Warm-up */
+  .warmup-block{border-radius:10px;overflow:hidden;margin-bottom:13px;border:1px solid #ccc}
+  .warmup-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;cursor:pointer;user-select:none;font-size:.8rem;font-weight:700;color:#fff}
+  .wu-chev{transition:transform .22s;font-size:.7rem;opacity:.85}
+  .warmup-block.wu-open .wu-chev{transform:rotate(180deg)}
+  .warmup-body{display:none;padding:12px 14px;font-size:.8rem;line-height:1.6;background:#fafffe}
+  .warmup-block.wu-open .warmup-body{display:block}
+  .wu-sec-title{font-size:.7rem;font-weight:900;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px;margin-top:10px;opacity:.75}
+  .wu-sec-title:first-child{margin-top:0}
+  .wu-row{display:flex;align-items:flex-start;gap:8px;padding:4px 0;border-bottom:1px dashed rgba(0,0,0,.07)}
+  .wu-row:last-child{border-bottom:none}
+  .wu-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:6px}
+
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .info-box{background:var(--gray);border-radius:8px;padding:9px 11px}
+  .info-box label{font-size:.64rem;font-weight:900;color:#888;display:block;margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px}
+  .info-box span{font-size:.83rem;font-weight:600;color:var(--navy)}
+
+  .pitch-breakdown{background:linear-gradient(135deg,#f0f8ff,#e8f4fd);border:1px solid #c2ddf5;border-radius:10px;padding:11px 13px;margin-bottom:12px}
+  .pitch-breakdown h4{font-size:.74rem;color:var(--blue);font-weight:900;margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+  .pitch-steps{list-style:none}
+  .pitch-steps li{display:flex;align-items:flex-start;gap:8px;font-size:.81rem;padding:4px 0;border-bottom:1px dashed #d0e8f8;color:var(--dark)}
+  .pitch-steps li:last-child{border-bottom:none}
+  .step-num{background:var(--blue);color:#fff;border-radius:50%;width:18px;height:18px;min-width:18px;font-size:.6rem;font-weight:900;display:flex;align-items:center;justify-content:center;margin-top:2px}
+
+  .cue-box{border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:.78rem;border-left:3px solid;line-height:1.5}
+
+  .soreness-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .soreness-input label{font-size:.73rem;font-weight:700;color:#555;display:block;margin-bottom:6px}
+  .rating-btns{display:flex;gap:3px;flex-wrap:wrap}
+  .rating-btn{width:28px;height:28px;border-radius:6px;border:1.5px solid var(--mid);background:#fff;font-size:.72rem;font-weight:700;cursor:pointer;transition:all .15s;color:#555}
+  .rb-0,.rb-1{background:var(--green)!important;border-color:var(--green)!important;color:#fff!important}
+  .rb-2,.rb-3{background:var(--gold)!important;border-color:var(--gold)!important;color:#fff!important}
+  .rb-4,.rb-5{background:var(--orange)!important;border-color:var(--orange)!important;color:#fff!important}
+  .rb-6,.rb-7,.rb-8,.rb-9,.rb-10{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important}
+
+  .pain-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;background:var(--gray);border-radius:8px;padding:10px 12px}
+  .pain-row label{font-size:.78rem;font-weight:700;color:#555;flex:1}
+  .pain-opts{display:flex;gap:6px}
+  .pain-opt{padding:5px 14px;border-radius:20px;border:2px solid var(--mid);background:#fff;font-size:.76rem;font-weight:700;cursor:pointer;transition:all .15s;color:#555}
+  .pain-opt.sel-yes{background:var(--red);border-color:var(--red);color:#fff}
+  .pain-opt.sel-no{background:var(--green);border-color:var(--green);color:#fff}
+
+  .sor-alert{border-radius:8px;padding:9px 12px;font-size:.78rem;font-weight:600;margin-bottom:10px;display:none;line-height:1.5}
+
+  .txt-group{margin-bottom:10px}
+  .txt-group label{font-size:.73rem;font-weight:700;color:#555;display:block;margin-bottom:5px}
+  .txt-group textarea{width:100%;border-radius:8px;border:1.5px solid var(--mid);padding:8px 10px;font-size:.82rem;font-family:inherit;resize:vertical;min-height:56px;transition:border-color .2s;background:#fafafa}
+  .txt-group textarea:focus{outline:none;border-color:var(--blue);background:#fff}
+
+  .session-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .btn-complete{flex:1;padding:11px;background:linear-gradient(135deg,var(--green),#28a860);color:#fff;border:none;border-radius:10px;font-size:.86rem;font-weight:800;cursor:pointer;min-width:130px}
+  .btn-complete.completed{background:linear-gradient(135deg,#555,#777)}
+  .btn-save{padding:11px 16px;background:#fff;color:var(--blue);border:2px solid var(--blue);border-radius:10px;font-size:.86rem;font-weight:800;cursor:pointer}
+  .btn-save:hover{background:var(--ltblue)}
+
+  .rules-card{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.07)}
+  .rules-toggle{display:flex;align-items:center;justify-content:space-between;background:var(--red);color:#fff;padding:12px 16px;font-size:.88rem;font-weight:700;cursor:pointer;user-select:none}
+  .r-chev{transition:transform .22s;font-size:.7rem}
+  .rules-card.open .r-chev{transform:rotate(180deg)}
+  .rules-body{display:none}
+  .rules-card.open .rules-body{display:block}
+  .rule-item{display:flex;align-items:flex-start;gap:10px;padding:10px 16px;border-bottom:1px solid #f0f0f0}
+  .rule-item:last-child{border-bottom:none}
+  .rule-badge{border-radius:99px;padding:4px 10px;font-size:.7rem;font-weight:800;white-space:nowrap;flex-shrink:0;color:#fff;margin-top:2px}
+  .rule-text strong{font-size:.82rem;display:block;margin-bottom:2px}
+  .rule-text span{font-size:.74rem;color:#555;line-height:1.4}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--dark);color:#fff;padding:10px 20px;border-radius:99px;font-size:.8rem;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,.3);transition:transform .3s cubic-bezier(.4,0,.2,1);z-index:999;white-space:nowrap}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+
+  .reset-area{text-align:center;padding:6px 0 20px}
+  .btn-reset{background:none;border:1px solid #ccc;border-radius:8px;padding:7px 16px;font-size:.72rem;color:#aaa;cursor:pointer}
+  .btn-reset:hover{border-color:var(--red);color:var(--red)}
+
+  @media(max-width:500px){
+    .info-grid,.soreness-row{grid-template-columns:1fr}
+    .app-header h1{font-size:1rem}
+    .main{padding:12px 8px 80px}
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>⚾ Return-to-Pitching Tracker</h1>
+  <p>Post-SLAP Repair · 8-Week Program · Progress saves automatically</p>
+  <div class="header-meta">
+    <span class="badge" id="hdr-week">Week 1</span>
+    <span class="badge" id="hdr-done">0 / 24 sessions</span>
+    <span class="badge" id="hdr-phase">Phase 1</span>
+  </div>
+</header>
+
+<div class="progress-section">
+  <div class="progress-label"><span>Overall Progress</span><span id="pct-lbl">0%</span></div>
+  <div class="progress-bar-track"><div class="progress-bar-fill" id="prog-fill" style="width:0%"></div></div>
+  <div class="progress-sub">
+    <span id="sub-sess">0 of 24 sessions complete</span>
+    <span id="sub-split">0 pitching · 0 long-toss</span>
+  </div>
+</div>
+
+<div class="week-nav" id="week-nav"></div>
+<div class="main" id="main"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── PROGRAM DATA ─────────────────────────────────────── */
+const WM=[
+  {label:"Phase 1 · 45 ft",color:"#1B3A5C",phase:"Phase 1",goal:"Two clean sessions at 45 ft. Groove your mechanics — velocity comes later."},
+  {label:"Phase 2A · 60 ft @ 70%",color:"#1A7A4A",phase:"Phase 2A",goal:"Distance increases to 60 ft at 70% effort. Stay in control."},
+  {label:"Phase 2B · 60 ft @ 80-90%",color:"#1A7A4A",phase:"Phase 2B",goal:"Same distance, higher intent. Two clean sessions = mound clearance."},
+  {label:"Phase 3A · Mound 70-80%",color:"#C95E00",phase:"Phase 3A",goal:"First mound sessions. Mechanics over velocity — feel the slope."},
+  {label:"Phase 3B · Mound 80-90%",color:"#C95E00",phase:"Phase 3B",goal:"Building intent on the mound. Watch arm health closely."},
+  {label:"Phase 3C · Mound 90-100%",color:"#5A3480",phase:"Phase 3C",goal:"Near max-effort. Two clean sessions = changeup cleared."},
+  {label:"Phase 4A · Changeup Intro",color:"#9A6F00",phase:"Phase 4A",goal:"Changeup introduced! Easy arm speed, pronation at release — no wrist snap."},
+  {label:"Phase 4B · Changeup Dev",color:"#9A6F00",phase:"Phase 4B",goal:"Balanced FB/CH mix. Final week — evaluate game readiness."},
+];
+
+const PWU={title:"Shoulder + Throwing Warm-Up",sections:[
+  {heading:"General Shoulder Warm-Up",color:"#0D6E6E",steps:[
+    "Arm circles — small to large, forward & backward (10 each direction)",
+    "Band pull-aparts — 2×15 (light band)",
+    "Band external rotation at side — 2×15 each arm",
+    "Sleeper stretch — 30 seconds each side",
+    "Cross-body stretch — 30 seconds each side",
+  ]},
+  {heading:"Throwing Warm-Up (progressive distances)",color:"#2E6DA4",steps:[
+    "5–10 easy throws at 20 ft — find your arm path, stay loose",
+    "5–10 throws at 45 ft — groove mechanics, easy pace",
+    "5–10 throws at 60 ft — gradually building arm speed",
+    "5–10 throws at 75 ft — last warm-up stop before session distance",
+    "⚠ If shoulder pain (not muscle ache) at ANY point — STOP for the day",
+  ]},
+]};
+
+const LWU={title:"Progressive Throwing Warm-Up",sections:[
+  {heading:"General Shoulder Warm-Up",color:"#0D6E6E",steps:[
+    "Arm circles — small to large, forward & backward (10 each)",
+    "Band pull-aparts — 2×15",
+    "Band external rotation — 2×15 each arm",
+    "Sleeper stretch — 30 sec each side",
+  ]},
+  {heading:"Progressive Distance Build",color:"#5A3480",steps:[
+    "5 throws at 20 ft — easy and loose",
+    "5 throws at 45 ft",
+    "5 throws at 60 ft",
+    "5 throws at 75 ft",
+    "5 throws at 90 ft — check in with shoulder",
+    "5 throws at 120 ft — assess before continuing",
+    "Build to target distance (cap at 150 ft)",
+    "⚠ Muscle ache = OK. Shoulder pain = STOP for the day",
+  ]},
+]};
+
+const SS=[
+  {id:"w1_mon",week:1,day:"Mon",type:"pitching",label:"Pitching Session 1",location:"Flat Ground",distance:"45 ft",intensity:"On a line",wu:PWU,
+   steps:["5 pitches — easy groove, find your mechanics","10 pitches — throw it on a line, full fastball intent","Total: 15 pitches"],
+   pt:"Fastball only",cue:"Drive through the ball. Stay over the rubber. Mechanics first — velocity follows."},
+  {id:"w1_wed",week:1,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Complete warm-up build (see above) before reaching top distance","10–15 throws at or near 150 ft","Stop earlier if shoulder (not muscle) pain at any distance"],
+   pt:"— (no pitching mechanics)",cue:"Hip rotation before arm acceleration. Muscle ache is OK. Not a max-effort day."},
+  {id:"w1_fri",week:1,day:"Fri",type:"pitching",label:"Pitching Session 2",location:"Flat Ground",distance:"45 ft",intensity:"On a line",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches — on a line","5-minute complete rest","10 more pitches at line pace","Total: 25 pitches (add 2nd round only if Monday was pain-free)"],
+   pt:"Fastball only",cue:"If Monday left 0–1 soreness with no pain, complete both rounds. Shoulder pain = STOP."},
+
+  {id:"w2_mon",week:2,day:"Mon",type:"pitching",label:"Pitching Session 1",location:"Flat Ground",distance:"60 ft",intensity:"70%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 70% effort","Total: 15 pitches"],
+   pt:"Fastball only",cue:"Distance jumps to 60 ft. Intent stays at 70%. Stay loose — don't force arm speed."},
+  {id:"w2_wed",week:2,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Build progressively through all warm-up distances","10–15 throws at top distance (max 150 ft)","Adjust range if Monday left soreness 3+"],
+   pt:"— (no pitching mechanics)",cue:"Conversational effort. Maintenance between pitching sessions."},
+  {id:"w2_fri",week:2,day:"Fri",type:"pitching",label:"Pitching Session 2",location:"Flat Ground",distance:"60 ft",intensity:"70%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 70%","5-minute complete rest","10 more pitches at 70%","Total: 25 pitches"],
+   pt:"Fastball only",cue:"Two rounds at 70%. Feel the arm speed building — don't force it."},
+
+  {id:"w3_mon",week:3,day:"Mon",type:"pitching",label:"Pitching Session 1",location:"Flat Ground",distance:"60 ft",intensity:"80–90%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 80–90% effort","Total: 15 pitches"],
+   pt:"Fastball only",cue:"Same distance, higher intent. Watch for posterior shoulder fatigue."},
+  {id:"w3_wed",week:3,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Build progressively — soreness dependent after Monday","If Monday soreness 3+, cap at 90 ft","Max 150 ft if feeling good"],
+   pt:"— (no pitching mechanics)",cue:"Recovery-focused. Do not push range if shoulder is talking to you."},
+  {id:"w3_fri",week:3,day:"Fri",type:"pitching",label:"Pitching Session 2",location:"Flat Ground",distance:"60 ft",intensity:"80–90%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 80–90%","5-minute complete rest","10 more pitches at 80–90%","Total: 25 pitches"],
+   pt:"Fastball only",cue:"Two strong rounds. Two clean sessions = MOUND CLEARED for Week 4."},
+
+  {id:"w4_mon",week:4,day:"Mon",type:"pitching",label:"Pitching S1 — MOUND",location:"Mound",distance:"60'6\"",intensity:"70–80%",wu:PWU,
+   steps:["5 pitches — easy groove, feel the slope","10 pitches at 70–80% off the mound","Total: 15 pitches"],
+   pt:"Fastball only",cue:"FIRST MOUND SESSION! Mechanics over velocity. Feel how the slope changes your stride."},
+  {id:"w4_wed",week:4,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Soreness check before each distance step","Build progressively — cap 150 ft","Light day between first two mound sessions"],
+   pt:"— (no pitching mechanics)",cue:"Light maintenance day. Don't add extra load between mound sessions."},
+  {id:"w4_fri",week:4,day:"Fri",type:"pitching",label:"Pitching S2 — MOUND",location:"Mound",distance:"60'6\"",intensity:"70–80%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 70–80% off the mound","5-minute complete rest","10 more pitches at 70–80%","Total: 25 pitches"],
+   pt:"Fastball only",cue:"Second mound session. Two rounds if feeling good. Log soreness and pain carefully."},
+
+  {id:"w5_mon",week:5,day:"Mon",type:"pitching",label:"Pitching S1 — MOUND",location:"Mound",distance:"60'6\"",intensity:"80–90%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 80–90% off the mound","Total: 15 pitches"],
+   pt:"Fastball only",cue:"Building toward full intent. Stay mechanically clean — don't muscle it."},
+  {id:"w5_wed",week:5,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Build progressively — fluid arm care throws","Cap 150 ft","This is a flush day, not a push day"],
+   pt:"— (no pitching mechanics)",cue:"Mid-week flush. Don't add volume during a high-intent pitching week."},
+  {id:"w5_fri",week:5,day:"Fri",type:"pitching",label:"Pitching S2 — MOUND",location:"Mound",distance:"60'6\"",intensity:"80–90%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 80–90% off the mound","5-minute complete rest","10 more pitches at 80–90%","Total: 25 pitches"],
+   pt:"Fastball only",cue:"High-intent rounds. Monitor posterior shoulder and biceps tendon area carefully."},
+
+  {id:"w6_mon",week:6,day:"Mon",type:"pitching",label:"Pitching S1 — MOUND",location:"Mound",distance:"60'6\"",intensity:"90–100%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 90–100% — FULL INTENT","Total: 15 pitches"],
+   pt:"Fastball only",cue:"FIRST MAX-EFFORT SESSION. Trust your mechanics. No heroics — just compete."},
+  {id:"w6_wed",week:6,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Build progressively — keep it easy","Recovery priority — cap 150 ft","Do not add volume this week"],
+   pt:"— (no pitching mechanics)",cue:"Recovery priority. Do not add volume during your first max-effort week."},
+  {id:"w6_fri",week:6,day:"Fri",type:"pitching",label:"Pitching S2 — MOUND",location:"Mound",distance:"60'6\"",intensity:"90–100%",wu:PWU,
+   steps:["5 pitches — easy groove","10 pitches at 90–100% — full intent","5-minute complete rest","10 more pitches at 90–100%","Total: 25 pitches"],
+   pt:"Fastball only",cue:"Two full-intent rounds. Two clean sessions = CHANGEUP CLEARED for Week 7! 🎉"},
+
+  {id:"w7_mon",week:7,day:"Mon",type:"pitching",label:"Pitching S1 — CHANGEUP INTRO",location:"Mound",distance:"60'6\"",intensity:"90–100% + CH",wu:PWU,
+   steps:["5 pitches — easy groove","8 Fastballs at full intent","2 Changeups — easy arm speed, pronation at release","Total: 15 pitches"],
+   pt:"Fastball + Changeup",cue:"CHANGEUP WEEK! Same arm path as FB, pronation through release. NO wrist snap."},
+  {id:"w7_wed",week:7,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Standard progressive build — cap 150 ft","Don't add extra load during changeup intro week"],
+   pt:"— (no pitching mechanics)",cue:"Standard mid-week. Don't add extra load during your changeup introduction week."},
+  {id:"w7_fri",week:7,day:"Fri",type:"pitching",label:"Pitching S2 — CHANGEUP",location:"Mound",distance:"60'6\"",intensity:"90–100% + CH",wu:PWU,
+   steps:["5 pitches — easy groove","7 Fastballs + 3 Changeups","5-minute complete rest","7 Fastballs + 3 Changeups — second round","Total: 25 pitches"],
+   pt:"Fastball + Changeup",cue:"Two CH rounds. Feel the separation in arm speed from your fastball. Commit to the pitch."},
+
+  {id:"w8_mon",week:8,day:"Mon",type:"pitching",label:"Pitching S1 — CHANGEUP DEV",location:"Mound",distance:"60'6\"",intensity:"Full + CH",wu:PWU,
+   steps:["5 pitches — easy groove","6 Fastballs at full intent","4 Changeups — commit to the pitch","Total: 15 pitches"],
+   pt:"Fastball + Changeup",cue:"Equal emphasis FB and CH. Trust the grip. Trust the process."},
+  {id:"w8_wed",week:8,day:"Wed",type:"longtoss",label:"Long Toss",location:"Flat Ground",distance:"Up to 150 ft",intensity:"Comfortable",wu:LWU,
+   steps:["Routine progressive build — cap 150 ft","Evaluate overall arm health","Discuss game readiness with clinician"],
+   pt:"— (no pitching mechanics)",cue:"Final week. Evaluate arm health holistically — discuss game readiness with your PT/surgeon."},
+  {id:"w8_fri",week:8,day:"Fri",type:"pitching",label:"Pitching S2 — PROGRAM COMPLETE",location:"Mound",distance:"60'6\"",intensity:"Full + CH",wu:PWU,
+   steps:["5 pitches — easy groove","6 Fastballs + 4 Changeups — first round","5-minute complete rest","5 Fastballs + 5 Changeups — second round","Total: 25 pitches"],
+   pt:"Fastball + Changeup",cue:"🏆 PROGRAM COMPLETE! Reassess with your clinician for game-readiness clearance."},
+];
+
+/* ── STATE ────────────────────────────────────────────── */
+const KEY="rtp_v2";
+function load(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):{sessions:{},aw:1}}catch(e){return{sessions:{},aw:1}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(ST))}
+let ST=load();
+function gs(id){return ST.sessions[id]||{completed:false,pre:null,post:null,pain:null,felt:"",issues:"",notes:""}}
+
+function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2700)}
+
+/* ── ALERT LOGIC ──────────────────────────────────────── */
+function getAlert(sd){
+  if(sd.pain==="yes") return{show:true,bg:"#FADADD",txt:"⛔ Pain reported — STOP throwing for the day. Return to the last session completed WITHOUT pain after required rest days. Do not progress until pain-free."};
+  if(sd.post===null) return{show:false};
+  if(sd.post<=1) return{show:true,bg:"#D4EDDA",txt:"✅ No significant soreness, no pain. Continue to the next throwing day after required rest."};
+  if(sd.post<=3) return{show:true,bg:"#FFF3C4",txt:"🟡 Mild muscle aching — normal adaptation, OK to continue. If it persists, reduce next session volume by 20–30%."};
+  if(sd.post<=5) return{show:true,bg:"#FDE8D0",txt:"🟠 Noticeable soreness. Do NOT pitch next session. Long-toss only (90 ft max). Contact your clinician before returning to pitching."};
+  return{show:true,bg:"#FADADD",txt:"🔴 Significant soreness or pain — STOP ALL THROWING. Contact surgeon / PT immediately."};
+}
+
+/* ── RENDER ───────────────────────────────────────────── */
+function renderProg(){
+  const tot=SS.length,done=SS.filter(s=>gs(s.id).completed).length,pct=Math.round(done/tot*100);
+  const pd=SS.filter(s=>s.type==="pitching"&&gs(s.id).completed).length;
+  const ld=SS.filter(s=>s.type==="longtoss"&&gs(s.id).completed).length;
+  document.getElementById("prog-fill").style.width=pct+"%";
+  document.getElementById("pct-lbl").textContent=pct+"%";
+  document.getElementById("sub-sess").textContent=`${done} of ${tot} sessions complete`;
+  document.getElementById("sub-split").textContent=`${pd} pitching · ${ld} long-toss`;
+  document.getElementById("hdr-done").textContent=`${done} / ${tot} sessions`;
+  let cur=8;for(let w=1;w<=8;w++){if(SS.filter(s=>s.week===w).some(s=>!gs(s.id).completed)){cur=w;break;}}
+  document.getElementById("hdr-week").textContent=`Week ${cur}`;
+  document.getElementById("hdr-phase").textContent=WM[cur-1].phase;
+}
+
+function renderNav(){
+  const nav=document.getElementById("week-nav");nav.innerHTML="";
+  for(let w=1;w<=8;w++){
+    const b=document.createElement("button");b.className="wk-btn";
+    b.textContent=`Wk ${w}`;
+    if(SS.filter(s=>s.week===w).every(s=>gs(s.id).completed))b.classList.add("done-wk");
+    if(w===ST.aw)b.classList.add("active");
+    b.onclick=()=>{ST.aw=w;save();renderAll()};
+    nav.appendChild(b);
+  }
+}
+
+function mkWU(wu,color){
+  const blk=document.createElement("div");blk.className="warmup-block";
+  blk.style.borderColor=color+"44";
+  const hdr=document.createElement("div");hdr.className="warmup-hdr";
+  hdr.style.background=color;
+  hdr.innerHTML=`<span>🔄 ${wu.title}</span><span class="wu-chev">▼</span>`;
+  hdr.onclick=()=>blk.classList.toggle("wu-open");
+  blk.appendChild(hdr);
+  const body=document.createElement("div");body.className="warmup-body";
+  wu.sections.forEach(sec=>{
+    const st=document.createElement("div");st.className="wu-sec-title";st.style.color=sec.color;st.textContent=sec.heading;body.appendChild(st);
+    sec.steps.forEach(step=>{
+      const warn=step.startsWith("⚠");
+      const row=document.createElement("div");row.className="wu-row";
+      row.style.background=warn?"#fff3cd33":"transparent";
+      row.innerHTML=`<div class="wu-dot" style="background:${warn?"#C95E00":sec.color}"></div><span style="font-size:.8rem;${warn?"color:#C95E00;font-weight:700":"color:#333"}">${step}</span>`;
+      body.appendChild(row);
+    });
+  });
+  blk.appendChild(body);return blk;
+}
+
+function mkRating(sid,field,cur){
+  const w=document.createElement("div");w.className="rating-btns";
+  for(let i=0;i<=10;i++){
+    const b=document.createElement("button");b.className="rating-btn"+(cur===i?` rb-${i}`:"");
+    b.textContent=i;b.onclick=()=>setRating(sid,field,i);w.appendChild(b);
+  }
+  return w;
+}
+
+function renderWeek(wk){
+  const main=document.getElementById("main");main.innerHTML="";
+  const meta=WM[wk-1];
+
+  // Rules
+  const rc=document.createElement("div");rc.className="rules-card";
+  rc.innerHTML=`<div class="rules-toggle" onclick="this.parentElement.classList.toggle('open')">⚠ Pain &amp; Soreness Rules — Tap to expand <span class="r-chev">▼</span></div>
+  <div class="rules-body">
+    <div class="rule-item"><span class="rule-badge" style="background:#1A7A4A">Muscle Aching</span><div class="rule-text"><strong>Aching in the muscles — this is OK.</strong><span>Normal adaptation. Continue as planned. Muscle ache ≠ shoulder pain.</span></div></div>
+    <div class="rule-item"><span class="rule-badge" style="background:#B22222">Shoulder Pain</span><div class="rule-text"><strong>Pain in the shoulder — STOP for the day.</strong><span>Any pain in the joint, posterior capsule, or biceps tendon: no more throwing that session. Do not push through.</span></div></div>
+    <div class="rule-item"><span class="rule-badge" style="background:#C95E00">Pain During/After</span><div class="rule-text"><strong>Pain during or after throwing — step back.</strong><span>Return to the previous throwing day completed WITHOUT pain. Rest the required days first, then repeat that session.</span></div></div>
+    <div class="rule-item"><span class="rule-badge" style="background:#1A7A4A">No Pain</span><div class="rule-text"><strong>No pain during or after — keep going.</strong><span>Continue to the next throwing day after required rest. Progress as planned.</span></div></div>
+    <div class="rule-item"><span class="rule-badge" style="background:#B22222">6+ / 10</span><div class="rule-text"><strong>Severe pain — STOP ALL THROWING.</strong><span>Contact your surgeon or PT immediately. Do not return without clearance.</span></div></div>
+  </div>`;
+  main.appendChild(rc);
+
+  // Week header
+  const wh=document.createElement("div");wh.className="week-header";
+  wh.style.background=`linear-gradient(135deg,${meta.color},${meta.color}bb)`;
+  wh.innerHTML=`<h2>Week ${wk} — ${meta.label}</h2><span class="phase-tag">${meta.phase}</span><p class="week-goal">${meta.goal}</p>`;
+  main.appendChild(wh);
+
+  const wSess=SS.filter(s=>s.week===wk);
+  wSess.forEach((sess,idx)=>{
+    const sd=gs(sess.id);
+    const tc=sess.type==="pitching"?meta.color:"#444";
+    const card=document.createElement("div");
+    card.className="session-card"+(sd.completed?" completed":"")+(idx===wSess.length-1?" last-card":"");
+    card.id="card-"+sess.id;
+
+    // Session header
+    const sh=document.createElement("div");sh.className="session-header";sh.onclick=()=>toggleCard(sess.id);
+    sh.innerHTML=`<span class="day-pill" style="background:${tc}">${sess.day}</span>
+      <div class="session-title"><strong>${sess.type==="pitching"?"⚾":"🎯"} ${sess.label}</strong><span>${sess.location} · ${sess.distance} · ${sess.intensity}</span></div>
+      <div class="check-btn ${sd.completed?"done":""}" id="chk-${sess.id}">${sd.completed?"✓":""}</div>
+      <span class="chevron">▼</span>`;
+    card.appendChild(sh);
+
+    // Session body
+    const body=document.createElement("div");body.className="session-body";
+
+    // Warm-up
+    body.appendChild(mkWU(sess.wu,sess.type==="pitching"?"#0D6E6E":"#5A3480"));
+
+    // Info grid
+    const ig=document.createElement("div");ig.className="info-grid";
+    ig.innerHTML=`<div class="info-box"><label>Location</label><span>${sess.location}</span></div>
+      <div class="info-box"><label>Distance</label><span>${sess.distance}</span></div>
+      <div class="info-box"><label>Intensity</label><span>${sess.intensity}</span></div>
+      <div class="info-box"><label>Pitch Types</label><span>${sess.pt}</span></div>`;
+    body.appendChild(ig);
+
+    // Breakdown
+    const pb=document.createElement("div");pb.className="pitch-breakdown";
+    pb.innerHTML=`<h4>📋 Session Breakdown</h4><ul class="pitch-steps">${sess.steps.map((s,i)=>`<li><span class="step-num">${i+1}</span>${s}</li>`).join("")}</ul>`;
+    body.appendChild(pb);
+
+    // Cue
+    const cb=document.createElement("div");cb.className="cue-box";
+    cb.style.cssText=`background:${meta.color}11;border-color:${meta.color};color:#333`;
+    cb.innerHTML=`<strong style="color:${meta.color}">💡 Coaching Cue:</strong> <em>${sess.cue}</em>`;
+    body.appendChild(cb);
+
+    // Soreness
+    const sr=document.createElement("div");sr.className="soreness-row";
+    const preD=document.createElement("div");preD.className="soreness-input";
+    preD.innerHTML=`<label>Pre-Session Soreness (0–10)</label>`;
+    const preW=document.createElement("div");preW.id=`pre-${sess.id}`;preD.appendChild(preW);
+    const postD=document.createElement("div");postD.className="soreness-input";
+    postD.innerHTML=`<label>Post-Session Soreness (0–10)</label>`;
+    const postW=document.createElement("div");postW.id=`post-${sess.id}`;postD.appendChild(postW);
+    sr.appendChild(preD);sr.appendChild(postD);body.appendChild(sr);
+
+    // Pain toggle
+    const pt=document.createElement("div");pt.className="pain-row";
+    pt.innerHTML=`<label>⚠ Did you experience shoulder <strong>PAIN</strong> (not just muscle ache)?</label>
+      <div class="pain-opts">
+        <button class="pain-opt ${sd.pain==="yes"?"sel-yes":""}" id="pY-${sess.id}" onclick="setPain('${sess.id}','yes')">Yes</button>
+        <button class="pain-opt ${sd.pain==="no"?"sel-no":""}"  id="pN-${sess.id}" onclick="setPain('${sess.id}','no')">No</button>
+      </div>`;
+    body.appendChild(pt);
+
+    // Alert
+    const al=document.createElement("div");al.className="sor-alert";al.id=`al-${sess.id}`;body.appendChild(al);
+
+    // Comment boxes
+    [{id:`felt-${sess.id}`,label:"How did it feel?",val:sd.felt,ph:"e.g. 'Arm felt loose, mechanics were good but rushed on a few…'"},
+     {id:`iss-${sess.id}`, label:"Issues or concerns?",val:sd.issues,ph:"e.g. 'Some tightness in posterior shoulder during 2nd round…'"},
+     {id:`nts-${sess.id}`, label:"Additional notes",val:sd.notes,ph:"Any other observations…"}
+    ].forEach(f=>{
+      const g=document.createElement("div");g.className="txt-group";
+      g.innerHTML=`<label>${f.label}</label><textarea id="${f.id}" placeholder="${f.ph}">${f.val||""}</textarea>`;
+      body.appendChild(g);
+    });
+
+    // Actions
+    const ac=document.createElement("div");ac.className="session-actions";
+    ac.innerHTML=`<button class="btn-save" onclick="saveS('${sess.id}')">💾 Save Notes</button>
+      <button class="btn-complete ${sd.completed?"completed":""}" id="btn-${sess.id}" onclick="toggleDone('${sess.id}')">
+        ${sd.completed?"✓ Completed — Tap to Undo":"✅ Mark Session Complete"}</button>`;
+    body.appendChild(ac);
+    card.appendChild(body);main.appendChild(card);
+
+    requestAnimationFrame(()=>{
+      document.getElementById(`pre-${sess.id}`)?.appendChild(mkRating(sess.id,"pre",sd.pre));
+      document.getElementById(`post-${sess.id}`)?.appendChild(mkRating(sess.id,"post",sd.post));
+      updateAl(sess.id);
+    });
+  });
+
+  const ra=document.createElement("div");ra.className="reset-area";
+  ra.innerHTML=`<button class="btn-reset" onclick="doReset()">⚠ Reset All Progress</button>`;
+  main.appendChild(ra);
+}
+
+function renderAll(){renderProg();renderNav();renderWeek(ST.aw)}
+
+/* ── ACTIONS ──────────────────────────────────────────── */
+function toggleCard(id){document.getElementById("card-"+id)?.classList.toggle("open")}
+
+function setRating(id,field,v){
+  const sd=gs(id);sd[field==="pre"?"pre":"post"]=v;ST.sessions[id]=sd;save();
+  const w=document.getElementById(`${field}-${id}`);if(w){w.innerHTML="";w.appendChild(mkRating(id,field,v));}
+  updateAl(id);
+}
+
+function setPain(id,v){
+  const sd=gs(id);sd.pain=v;ST.sessions[id]=sd;save();
+  document.getElementById(`pY-${id}`)?.classList.toggle("sel-yes",v==="yes");
+  document.getElementById(`pN-${id}`)?.classList.toggle("sel-no",v==="no");
+  updateAl(id);
+}
+
+function updateAl(id){
+  const el=document.getElementById(`al-${id}`);if(!el)return;
+  const i=getAlert(gs(id));
+  if(i.show){el.style.display="block";el.style.background=i.bg;el.textContent=i.txt;}
+  else el.style.display="none";
+}
+
+function saveS(id){
+  const sd=gs(id);
+  sd.felt=(document.getElementById(`felt-${id}`)?.value||"").trim();
+  sd.issues=(document.getElementById(`iss-${id}`)?.value||"").trim();
+  sd.notes=(document.getElementById(`nts-${id}`)?.value||"").trim();
+  ST.sessions[id]=sd;save();toast("Notes saved ✓");
+}
+
+function toggleDone(id){
+  saveS(id);const sd=gs(id);sd.completed=!sd.completed;ST.sessions[id]=sd;save();
+  const card=document.getElementById("card-"+id);
+  const chk=document.getElementById("chk-"+id);
+  const btn=document.getElementById("btn-"+id);
+  if(sd.completed){card.classList.add("completed");chk.classList.add("done");chk.textContent="✓";btn.classList.add("completed");btn.textContent="✓ Completed — Tap to Undo";toast("Session complete 🎉");}
+  else{card.classList.remove("completed");chk.classList.remove("done");chk.textContent="";btn.classList.remove("completed");btn.textContent="✅ Mark Session Complete";toast("Session unmarked.");}
+  renderProg();renderNav();
+}
+
+function doReset(){
+  if(confirm("Reset ALL progress? This cannot be undone.")){localStorage.removeItem(KEY);ST=load();ST.aw=1;renderAll();toast("Progress reset.");}
+}
+
+renderAll();
+</script>
+</body>
+</html>
